@@ -1,0 +1,127 @@
+{
+  "mode": "retrieval",
+  "live_weaviate": false,
+  "retrieval": {
+    "k": 3,
+    "cases": 8,
+    "backend": "in-memory-hybrid",
+    "recall@3": 1.0,
+    "precision@3": 0.5833,
+    "hit_rate@3": 1.0,
+    "mrr": 1.0,
+    "ndcg@3": 1.0,
+    "filter_accuracy": 1.0,
+    "per_domain_recall": {
+      "insurance": 1.0,
+      "employee": 1.0,
+      "qa": 1.0
+    },
+    "details": [
+      {
+        "id": "ins-001",
+        "domain": "insurance",
+        "retrieved_sources": [
+          "policy_waiting_periods.md",
+          "policy_claims_process.md",
+          "policy_waiting_periods.md"
+        ],
+        "filter_ok": true,
+        "recall@3": 1.0,
+        "mrr": 1.0,
+        "ndcg@3": 1.0
+      },
+      {
+        "id": "ins-002",
+        "domain": "insurance",
+        "retrieved_sources": [
+          "policy_claims_process.md",
+          "policy_waiting_periods.md",
+          "policy_claims_process.md"
+        ],
+        "filter_ok": true,
+        "recall@3": 1.0,
+        "mrr": 1.0,
+        "ndcg@3": 1.0
+      },
+      {
+        "id": "ins-003",
+        "domain": "insurance",
+        "retrieved_sources": [
+          "policy_claims_process.md",
+          "policy_waiting_periods.md",
+          "policy_waiting_periods.md"
+        ],
+        "filter_ok": true,
+        "recall@3": 1.0,
+        "mrr": 1.0,
+        "ndcg@3": 1.0
+      },
+      {
+        "id": "emp-001",
+        "domain": "employee",
+        "retrieved_sources": [
+          "employee_leave_policy.md",
+          "employee_leave_policy.md",
+          "employee_expense_policy.md"
+        ],
+        "filter_ok": true,
+        "recall@3": 1.0,
+        "mrr": 1.0,
+        "ndcg@3": 1.0
+      },
+      {
+        "id": "emp-002",
+        "domain": "employee",
+        "retrieved_sources": [
+          "employee_expense_policy.md",
+          "employee_expense_policy.md",
+          "employee_leave_policy.md"
+        ],
+        "filter_ok": true,
+        "recall@3": 1.0,
+        "mrr": 1.0,
+        "ndcg@3": 1.0
+      },
+      {
+        "id": "emp-003",
+        "domain": "employee",
+        "retrieved_sources": [
+          "employee_expense_policy.md",
+          "employee_leave_policy.md",
+          "employee_expense_policy.md"
+        ],
+        "filter_ok": true,
+        "recall@3": 1.0,
+        "mrr": 1.0,
+        "ndcg@3": 1.0
+      },
+      {
+        "id": "qa-001",
+        "domain": "qa",
+        "retrieved_sources": [
+          "rokopilot_architecture.md",
+          "rokopilot_evals_guide.md",
+          "rokopilot_architecture.md"
+        ],
+        "filter_ok": true,
+        "recall@3": 1.0,
+        "mrr": 1.0,
+        "ndcg@3": 1.0
+      },
+      {
+        "id": "qa-002",
+        "domain": "qa",
+        "retrieved_sources": [
+          "rokopilot_evals_guide.md",
+          "rokopilot_architecture.md",
+          "rokopilot_architecture.md"
+        ],
+        "filter_ok": true,
+        "recall@3": 1.0,
+        "mrr": 1.0,
+        "ndcg@3": 1.0
+      }
+    ]
+  },
+  "passed": true
+}
