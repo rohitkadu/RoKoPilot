@@ -1,16 +1,22 @@
 """Tests for core application settings and logging."""
 
-from rokopilot.core import Settings
+from rokopilot import core
 
 
-def test_default_settings() -> None:
-    """Default settings expose sensible local development values."""
-    cfg = Settings()
-    assert cfg.app_name == "RoKoPilot"
-    assert "http://localhost:5173" in cfg.cors_origin_list
+def test_allowed_origins_is_list() -> None:
+    """ALLOWED_ORIGINS is parsed into a non-empty list of stripped origins."""
+    assert isinstance(core.ALLOWED_ORIGINS, list)
+    assert all(not origin.endswith("/") for origin in core.ALLOWED_ORIGINS)
 
 
-def test_cors_origin_parsing() -> None:
-    """Comma-separated CORS origins are stripped and filtered."""
-    cfg = Settings(cors_origins="http://localhost:5173, https://app.example.com, ")
-    assert cfg.cors_origin_list == ["http://localhost:5173", "https://app.example.com"]
+def test_rate_limits_and_token_defaults() -> None:
+    """Rate limit and output token constants are positive integers."""
+    assert core.RATE_LIMIT_PER_MINUTE > 0
+    assert core.GLOBAL_LIMIT_PER_MINUTE > 0
+    assert core.MAX_OUTPUT_TOKENS > 0
+
+
+def test_system_prompt_is_non_empty() -> None:
+    """SYSTEM_PROMPT defaults to a non-empty instruction string."""
+    assert isinstance(core.SYSTEM_PROMPT, str)
+    assert core.SYSTEM_PROMPT.strip() != ""

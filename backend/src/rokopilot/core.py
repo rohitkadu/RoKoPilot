@@ -1,37 +1,58 @@
-"""Settings, logging, authentication, roles, and audit logging."""
+"""Settings, logging and the domain registry. Environment variables are loaded here."""
 
 import logging
+import os
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any, Literal
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from dotenv import load_dotenv
+
+load_dotenv()
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+for noisy in ("httpx2", "openai"):
+    logging.getLogger(noisy).setLevel(logging.WARNING)
+
+ALLOWED_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("ALLOWED_ORIGINS", "http://localhost:5173").split(",")
+    if origin.strip()
+]
+RATE_LIMIT_PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "10"))
+GLOBAL_LIMIT_PER_MINUTE = int(os.getenv("GLOBAL_LIMIT_PER_MINUTE", "60"))
+MAX_OUTPUT_TOKENS = int(os.getenv("MAX_OUTPUT_TOKENS", "2048"))
+SYSTEM_PROMPT = os.getenv(
+    "SYSTEM_PROMPT",
+    "You are RoKoPilot, a helpful assistant. Be concise. If you do not know, say so.",
+)
+MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(4 * 1024 * 1024)))
+MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", "5"))
+REVIEW_THRESHOLD = float(os.getenv("REVIEW_THRESHOLD", "0.75"))
 
 
-class Settings(BaseSettings):
-    """Application settings loaded from environment variables."""
-
-    model_config = SettingsConfigDict(
-        env_file=(".env", "../.env"),
-        env_file_encoding="utf-8",
-        extra="ignore",
-    )
-
-    app_name: str = "RoKoPilot"
-    app_env: str = "development"
-    debug: bool = True
-    log_level: str = "INFO"
-    cors_origins: str = "http://localhost:5173"
-
-    @property
-    def cors_origin_list(self) -> list[str]:
-        """Parse comma-separated CORS origins into a clean list."""
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+@dataclass(frozen=True)
+class FieldSpec:
+    name: str
+    kind: Literal["text", "date", "amount"]
+    description: str
+    required: bool = True
 
 
-settings = Settings()
+@dataclass(frozen=True)
+class Domain:
+    """What a domain module plugs into the core. Core never imports domain modules."""
+
+    id: str
+    label: str
+    document_type: str
+    fields: tuple[FieldSpec, ...]
+    # Business rules: takes typed values, returns {field name: problem}.
+    check: Callable[[dict[str, Any]], dict[str, str]]
 
 
-def configure_logging(level: str | None = None) -> None:
-    """Configure application-wide structured logging."""
-    logging.basicConfig(
-        level=(level or settings.log_level).upper(),
-        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-    )
+DOMAINS: dict[str, Domain] = {}
+
+
+def register_domain(domain: Domain) -> None:
+    DOMAINS[domain.id] = domain

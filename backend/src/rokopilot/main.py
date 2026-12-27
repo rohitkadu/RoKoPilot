@@ -1,38 +1,17 @@
-"""FastAPI application creation, startup lifecycle, and middleware."""
-
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+"""App creation and middleware."""
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from rokopilot.api import router as api_router
-from rokopilot.core import configure_logging, settings
+from rokopilot import core
+from rokopilot.api import router
+from rokopilot.domains import insurance  # noqa: F401  (registers the domain)
 
-
-@asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Manage application startup and shutdown tasks."""
-    configure_logging()
-    yield
-
-
-def create_app() -> FastAPI:
-    """Build and configure the FastAPI application instance."""
-    application = FastAPI(
-        title=settings.app_name,
-        debug=settings.debug,
-        lifespan=lifespan,
-    )
-    application.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.cors_origin_list,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
-    application.include_router(api_router)
-    return application
-
-
-app = create_app()
+app = FastAPI(title="RoKoPilot")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=core.ALLOWED_ORIGINS,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
+app.include_router(router)
