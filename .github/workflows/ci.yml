@@ -20,6 +20,8 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy src scripts evals
       - run: uv run pytest -q
+      - run: uv run python evals/rag_eval.py --mode retrieval
+      - run: uv run python evals/safety_eval.py
 
   frontend:
     runs-on: ubuntu-latest

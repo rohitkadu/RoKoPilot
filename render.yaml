@@ -16,6 +16,13 @@ services:
       - { key: CLOUDFARE_API_KEY, sync: false }
       - { key: CLOUDFLARE_ACCOUNT_ID, sync: false }
       - { key: ALLOWED_ORIGINS, sync: false }
+      - { key: WEAVIATE_URL, sync: false }
+      - { key: WEAVIATE_API_KEY, sync: false }
+      - { key: WEAVIATE_COLLECTION, sync: false }
+      - { key: EMBEDDING_MODEL, sync: false }
+      - { key: EMBEDDING_DIMENSIONS, sync: false }
+      - { key: RAG_RERANK_PROVIDER, sync: false }
+      - { key: COHERE_API_KEY, sync: false }
 
   - type: web
     name: rokopilot-web
