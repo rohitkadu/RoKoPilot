@@ -31,5 +31,9 @@ register_domain(
             FieldSpec("total_amount", "amount", "Final total billed amount in rupees"),
         ),
         check=check,
+        rag_prompt=(
+            "Focus strictly on policy wording, waiting periods, exclusions, deductibles, "
+            "co-pay clauses, and claim eligibility. Quote exact amounts and dates."
+        ),
     )
 )
