@@ -1,75 +1,111 @@
-import { useState } from 'react'
-import { Send } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { useEffect, useState } from 'react'
+import { getProviders, streamChat } from '@/lib/api'
 
-const INITIAL_MESSAGES = [
-  {
-    id: 'welcome',
-    role: 'assistant',
-    content: 'Welcome to RoKoPilot. Ask a question to test the starter chat interface.',
-  },
-]
-
-export function ChatPanel() {
-  const [messages, setMessages] = useState(INITIAL_MESSAGES)
+export default function Chat() {
+  const [providers, setProviders] = useState([])
+  const [providerId, setProviderId] = useState('')
+  const [model, setModel] = useState('')
+  const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
 
-  const handleSubmit = (event) => {
-    event.preventDefault()
-    const trimmed = input.trim()
-    if (!trimmed) return
+  useEffect(() => {
+    getProviders()
+      .then((data) => {
+        setProviders(data.providers)
+        const first = data.providers.find((p) => p.id === data.default_provider)
+        if (!first) return setError('No provider is configured on the server.')
+        setProviderId(first.id)
+        setModel(first.models[0])
+      })
+      .catch(() => setError('Cannot reach the server. It may be waking up; refresh in a minute.'))
+  }, [])
 
-    setMessages((prev) => [
-      ...prev,
-      { id: `user-${Date.now()}`, role: 'user', content: trimmed },
-      {
-        id: `assistant-${Date.now() + 1}`,
-        role: 'assistant',
-        content: 'Backend chat endpoint is not connected yet. Wire this up to /api when ready.',
-      },
-    ])
-    setInput('')
+  const models = providers.find((p) => p.id === providerId)?.models ?? []
+
+  function changeProvider(id) {
+    setProviderId(id)
+    setModel(providers.find((p) => p.id === id).models[0])
   }
 
-  return (
-    <section className="flex h-[calc(100svh-5.5rem)] flex-col rounded-lg border bg-card text-card-foreground">
-      <div className="border-b px-4 py-3">
-        <h1 className="text-sm font-medium">Copilot Chat</h1>
-        <p className="text-xs text-muted-foreground">Starter conversation workspace</p>
-      </div>
+  async function send(e) {
+    e.preventDefault()
+    const text = input.trim()
+    if (!text || busy || !providerId) return
 
-      <div className="flex-1 space-y-3 overflow-y-auto p-4">
-        {messages.map((message) => (
-          <div
-            key={message.id}
-            className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
-          >
-            <div
-              className={`max-w-[80%] rounded-lg px-3.5 py-2 text-sm ${
-                message.role === 'user'
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-foreground'
-              }`}
-            >
-              {message.content}
-            </div>
+    const history = [...messages, { role: 'user', content: text }]
+    let reply = ''
+    const show = () => setMessages([...history, { role: 'assistant', content: reply }])
+    setInput('')
+    setError('')
+    setBusy(true)
+    show()
+
+    try {
+      await streamChat(
+        // the server accepts at most 30 messages of 8000 characters each
+        {
+          provider: providerId,
+          model,
+          messages: history.slice(-29).map((m) => ({ ...m, content: m.content.slice(0, 8000) })),
+        },
+        (delta) => {
+          reply += delta
+          show()
+        },
+      )
+      if (!reply) throw new Error('The model returned an empty reply. Try another one.')
+    } catch (err) {
+      setError(err.message)
+      // keep a partial reply; otherwise undo the turn and give the text back
+      if (!reply) {
+        setMessages(messages)
+        setInput(text)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const field = 'rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm'
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <header className="flex flex-wrap items-center justify-end gap-2">
+        <select aria-label="Provider" className={field} value={providerId} disabled={busy}
+          onChange={(e) => changeProvider(e.target.value)}>
+          {providers.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+        </select>
+        <select aria-label="Model" className={`${field} max-w-full`} value={model} disabled={busy}
+          onChange={(e) => setModel(e.target.value)}>
+          {models.map((m) => <option key={m} value={m}>{m}</option>)}
+        </select>
+      </header>
+
+      <main className="flex-1 space-y-3 overflow-y-auto">
+        {messages.length === 0 && <p className="text-neutral-500">Ask me anything.</p>}
+        {messages.map((m, i) => (
+          <div key={i} className={`w-fit max-w-[85%] whitespace-pre-wrap rounded-lg px-4 py-2 ${m.role === 'user' ? 'ml-auto bg-neutral-900 text-white' : 'bg-neutral-100'
+            }`}>
+            {m.content || 'Thinking…'}
           </div>
         ))}
-      </div>
+      </main>
 
-      <form onSubmit={handleSubmit} className="flex items-center gap-2 border-t p-3">
-        <input
-          type="text"
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          placeholder="Ask RoKoPilot..."
-          className="h-9 flex-1 rounded-lg border border-input bg-background px-3 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-        />
-        <Button type="submit" size="lg" disabled={!input.trim()}>
-          <Send className="size-4" />
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+
+      <form onSubmit={send} className="flex gap-2">
+        <input aria-label="Message" className={`${field} flex-1`} value={input} maxLength={8000}
+          placeholder="Type a message" onChange={(e) => setInput(e.target.value)} />
+        <button className="rounded-md bg-neutral-900 px-4 py-2 text-sm text-white disabled:opacity-50"
+          disabled={busy || !providerId}>
           Send
-        </Button>
+        </button>
       </form>
-    </section>
+      <p className="text-xs text-neutral-500">
+        Do not enter personal or confidential data. Messages are sent to third-party AI providers.
+      </p>
+    </div>
   )
 }

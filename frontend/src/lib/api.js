@@ -1,47 +1,47 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
+const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 
-/**
- * Wrapper around fetch that attaches JSON headers and an optional bearer token.
- */
-export async function apiFetch(path, { token, headers, ...options } = {}) {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...headers,
-    },
-  })
-
-  if (!response.ok) {
-    throw new Error(`API error ${response.status}: ${response.statusText}`)
-  }
-
-  return response.json()
+export async function getProviders() {
+  const res = await fetch(`${API_URL}/api/providers`)
+  if (!res.ok) throw new Error('Could not load providers')
+  return res.json()
 }
 
-/**
- * Stream Server-Sent Events / chunked responses from the backend.
- */
-export async function apiStream(path, { token, headers, onChunk, ...options } = {}) {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...headers,
-    },
+export async function streamChat(body, onDelta) {
+  const res = await fetch(`${API_URL}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
   })
-
-  if (!response.ok || !response.body) {
-    throw new Error(`Stream error ${response.status}: ${response.statusText}`)
+  if (!res.ok) {
+    const { detail } = await res.json().catch(() => ({}))
+    throw new Error(typeof detail === 'string' ? detail : 'Request failed')
   }
 
-  const reader = response.body.getReader()
-  const decoder = new TextDecoder()
-
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
   while (true) {
-    const { done, value } = await reader.read()
+    const { value, done } = await reader.read()
     if (done) break
-    onChunk?.(decoder.decode(value, { stream: true }))
+    buffer += value
+    const events = buffer.split('\n\n')
+    buffer = events.pop()
+    for (const event of events) {
+      const data = JSON.parse(event.slice('data: '.length))
+      if (data.error) throw new Error(data.error)
+      if (data.done) return
+      onDelta(data.delta)
+    }
   }
+  throw new Error('Connection lost before the reply finished')
+}
+
+export async function extractDocument(domain, file) {
+  const form = new FormData()
+  form.append('file', file)
+  const res = await fetch(`${API_URL}/api/extract/${domain}`, { method: 'POST', body: form })
+  if (!res.ok) {
+    const { detail } = await res.json().catch(() => ({}))
+    throw new Error(typeof detail === 'string' ? detail : 'Extraction failed')
+  }
+  return res.json()
 }
